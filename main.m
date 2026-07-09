@@ -211,7 +211,7 @@ fprintf('\nValue function comparison:\n');
 fprintf('  max abs diff V   = %.3e\n', max_abs_diff_V);
 
 %% ========================================================================
-% Check average and standard deviation of assets by age
+% Check average, standard deviation, and Gini coefficient of assets by age
 % ========================================================================
 
 mean_assets1 = gather(AgeConditionalStats1.assets.Mean(:));
@@ -220,12 +220,17 @@ mean_assets2 = gather(AgeConditionalStats2.assets.Mean(:));
 std_assets1 = gather(AgeConditionalStats1.assets.StdDeviation(:));
 std_assets2 = gather(AgeConditionalStats2.assets.StdDeviation(:));
 
+gini_assets1 = gather(AgeConditionalStats1.assets.Gini(:));
+gini_assets2 = gather(AgeConditionalStats2.assets.Gini(:));
+
 max_abs_diff_mean_assets = max(abs(mean_assets1 - mean_assets2));
 max_abs_diff_std_assets  = max(abs(std_assets1  - std_assets2));
+max_abs_diff_gini_assets = max(abs(gini_assets1 - gini_assets2));
 
 fprintf('\nAsset lifecycle-profile comparison:\n');
 fprintf('  max abs diff mean assets = %.3e\n', max_abs_diff_mean_assets);
 fprintf('  max abs diff std assets  = %.3e\n', max_abs_diff_std_assets);
+fprintf('  max abs diff gini assets = %.3e\n', max_abs_diff_gini_assets);
 
 if max_abs_diff_mean_assets < tol
     fprintf('CHECK PASSED: mean assets by age agree up to %.1e.\n', tol);
@@ -239,6 +244,13 @@ if max_abs_diff_std_assets < tol
 else
     warning('CHECK FAILED: std assets by age differ. Max abs diff = %.3e.', ...
         max_abs_diff_std_assets);
+end
+
+if max_abs_diff_gini_assets < tol
+    fprintf('CHECK PASSED: gini assets by age agree up to %.1e.\n', tol);
+else
+    warning('CHECK FAILED: gini assets by age differ. Max abs diff = %.3e.', ...
+        max_abs_diff_gini_assets);
 end
 
 figure;
@@ -259,6 +271,16 @@ legend('Model 1', 'Model 2', 'Location','best');
 xlabel('Age j');
 ylabel('Std. dev. of assets');
 title('Standard deviation of assets by age');
+grid on;
+
+figure;
+plot(1:N_j, gini_assets1, 'LineWidth', 1.5); hold on;
+plot(1:N_j, gini_assets2, '--', 'LineWidth', 1.5);
+hold off;
+legend('Model 1', 'Model 2', 'Location','best');
+xlabel('Age j');
+ylabel('Gini coefficient of assets');
+title('Gini coefficient of assets by age');
 grid on;
 
 %% ========================================================================
