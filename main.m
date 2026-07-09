@@ -14,7 +14,7 @@
 %   aprime next-period assets
 
 clear; clc; close all;
-addpath(genpath('C:\Users\aledi\Documents\GitHub\VFIToolkit-matlab'))
+addpath(genpath(fullfile('..','VFIToolkit-matlab')))
 
 %% Parameters
 
