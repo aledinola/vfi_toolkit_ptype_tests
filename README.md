@@ -34,17 +34,15 @@ standard deviations do not. This behavior is discussed in the VFI Toolkit forum:
 - MATLAB.
 - VFI Toolkit for MATLAB, available on the MATLAB path.
 
-`main.m` currently adds a local VFI Toolkit checkout with a hard-coded Windows
-path:
+`main.m` expects a local VFI Toolkit checkout to be on the MATLAB path. If
+needed, edit the setup line near the top of `main.m` to point to your local
+checkout, for example:
 
 ```matlab
-addpath(genpath('C:\Users\aledi\Documents\GitHub\VFIToolkit-matlab'))
+addpath(genpath('C:\path\to\VFIToolkit-matlab'))
 ```
 
-On this computer, GitHub repositories are normally stored under
-`C:\Users\aledi\OneDrive\Documents\GitHub`, so the path may need to be updated
-to the local `VFIToolkit-matlab` checkout or replaced by a discovery-first setup
-before running the test.
+Alternatively, add VFI Toolkit to the MATLAB path before running the test.
 
 ## Run
 
