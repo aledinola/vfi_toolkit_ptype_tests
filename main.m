@@ -1,5 +1,6 @@
 %% main.m
-% Compare two equivalent ways to solve a lifecycle model in VFI Toolkit.
+% Compare two equivalent ways to solve a lifecycle model with permanent 
+% types (ptypes) in VFI Toolkit.
 %
 % Model 1: theta is included as a second Markov shock.
 % Model 2: theta is handled as a permanent type.
@@ -40,12 +41,11 @@ sigma_eps_y = sqrt(1-rho_y^2)*sigma_y;
 Tauchen_q = 3;
 
 % Toolkit Tauchen routine.
-[logy_grid, pi_y] = discretizeAR1_Tauchen( ...
-    0, rho_y, sigma_eps_y, n_y, Tauchen_q);
+[logy_grid, pi_y] = discretizeAR1_Tauchen(0,rho_y,sigma_eps_y,n_y,Tauchen_q);
 
 % Convert log y to levels and normalize E[y]=1.
 y_grid = exp(logy_grid(:));
-[mean_y,~,~,~] = MarkovChainMoments(y_grid, pi_y);
+mean_y = MarkovChainMoments(y_grid, pi_y);
 y_grid = y_grid / mean_y;
 
 % Initial y distribution: all mass on y_grid(4).
@@ -175,6 +175,18 @@ fprintf('Model 2: size(V2.theta1) = [%s]\n', ...
     num2str(size(gather(V2.theta1))));
 
 %% ========================================================================
+% Check value functions
+% ========================================================================
+
+V1_array = gather(V1);
+V2_array = pack_ptype_values(V2, Names_i);
+
+max_abs_diff_V = max(abs(V1_array(:) - V2_array(:)));
+
+fprintf('\nValue function comparison:\n');
+fprintf('  max abs diff V   = %.3e\n', max_abs_diff_V);
+
+%% ========================================================================
 % Check full distributions
 % ========================================================================
 
@@ -199,18 +211,6 @@ else
 end
 
 %% ========================================================================
-% Check value functions
-% ========================================================================
-
-V1_array = gather(V1);
-V2_array = pack_ptype_values(V2, Names_i);
-
-max_abs_diff_V = max(abs(V1_array(:) - V2_array(:)));
-
-fprintf('\nValue function comparison:\n');
-fprintf('  max abs diff V   = %.3e\n', max_abs_diff_V);
-
-%% ========================================================================
 % Check average, standard deviation, and Gini coefficient of assets by age
 % ========================================================================
 
@@ -219,12 +219,14 @@ mean_assets2 = gather(AgeConditionalStats2.assets.Mean(:));
 
 std_assets1 = gather(AgeConditionalStats1.assets.StdDeviation(:));
 std_assets2 = gather(AgeConditionalStats2.assets.StdDeviation(:));
+std_assets3 = compute_moments(Dist1_array,a_grid,n_a,n_y,n_theta,N_j);
 
 gini_assets1 = gather(AgeConditionalStats1.assets.Gini(:));
 gini_assets2 = gather(AgeConditionalStats2.assets.Gini(:));
 
 max_abs_diff_mean_assets = max(abs(mean_assets1 - mean_assets2));
 max_abs_diff_std_assets  = max(abs(std_assets1  - std_assets2));
+max_abs_diff_std_assets3  = max(abs(std_assets1  - std_assets3));
 max_abs_diff_gini_assets = max(abs(gini_assets1 - gini_assets2));
 
 fprintf('\nAsset lifecycle-profile comparison:\n');
@@ -244,6 +246,13 @@ if max_abs_diff_std_assets < tol
 else
     warning('CHECK FAILED: std assets by age differ. Max abs diff = %.3e.', ...
         max_abs_diff_std_assets);
+end
+
+if max_abs_diff_std_assets3 < tol
+    fprintf('CHECK PASSED: std assets by age agree up to %.1e.\n', tol);
+else
+    warning('CHECK FAILED: std assets by age differ. Max abs diff = %.3e.', ...
+        max_abs_diff_std_assets3);
 end
 
 if max_abs_diff_gini_assets < tol
@@ -268,6 +277,16 @@ plot(1:N_j, std_assets1, 'LineWidth', 1.5); hold on;
 plot(1:N_j, std_assets2, '--', 'LineWidth', 1.5);
 hold off;
 legend('Model 1', 'Model 2', 'Location','best');
+xlabel('Age j');
+ylabel('Std. dev. of assets');
+title('Standard deviation of assets by age');
+grid on;
+
+figure;
+plot(1:N_j, std_assets1, 'LineWidth', 1.5); hold on;
+plot(1:N_j, std_assets3, '--', 'LineWidth', 1.5);
+hold off;
+legend('Model 1', 'Manual calculation', 'Location','best');
 xlabel('Age j');
 ylabel('Std. dev. of assets');
 title('Standard deviation of assets by age');
@@ -311,7 +330,7 @@ function Dist_array = pack_ptype_dist(StationaryDistP, Names_i, ptype_masses)
 
     end
 
-end
+end %end function
 
 function V_array = pack_ptype_values(VP, Names_i)
 
@@ -329,4 +348,26 @@ function V_array = pack_ptype_values(VP, Names_i)
 
     end
 
+end %end function
+
+function [std_assets_age] = compute_moments(Dist_array,a_grid,n_a,n_y,n_theta,N_j)
+% compute_moments: Calculate manually some model statistics to check the
+% toolkit function.
+
+if ~isequal(size(Dist_array),[n_a,n_y,n_theta,N_j])
+    error('Input argument Dist_array in <compute_moments> has wrong size!')
 end
+
+mass_age = squeeze(sum(Dist_array,[1,2,3])); % (age,1) vector
+mean_assets_age = squeeze(sum(a_grid.*Dist_array,[1,2,3]))./mass_age;
+
+% Compute standard deviation of assets conditional on age
+std_assets_age = zeros(N_j,1);
+for j_c = 1:N_j
+    sq_dev = (a_grid-mean_assets_age(j_c)).^2;  % (a,1)
+    num    = sum(sq_dev.*Dist_array(:,:,:,j_c),'all'); % sum over (a,y,theta)-->scalar
+    den    = mass_age(j_c);
+    std_assets_age(j_c) = num/den;
+end
+
+end %end function
