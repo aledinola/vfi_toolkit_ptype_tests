@@ -1,5 +1,5 @@
 %% main.m
-% Compare two equivalent ways to solve a lifecycle model with permanent 
+% Compare two equivalent ways to solve a lifecycle model with permanent
 % types (ptypes) in VFI Toolkit.
 %
 % Model 1: theta is included as a second Markov shock.
@@ -75,6 +75,7 @@ vfoptions = struct();
 vfoptions.verbose = 1;
 
 simoptions = struct();
+simoptions.nquantiles = 4;
 
 %% ========================================================================
 % Model 1: theta as second Markov shock
@@ -219,20 +220,39 @@ mean_assets2 = gather(AgeConditionalStats2.assets.Mean(:));
 
 std_assets1 = gather(AgeConditionalStats1.assets.StdDeviation(:));
 std_assets2 = gather(AgeConditionalStats2.assets.StdDeviation(:));
-std_assets3 = compute_moments(Dist1_array,a_grid,n_a,n_y,n_theta,N_j);
+
+quartile_probs = [0.25, 0.50, 0.75];
+[std_assets_manual, quartile_assets_manual] = compute_moments( ...
+    Dist1_array,a_grid,n_a,n_y,n_theta,N_j,quartile_probs);
+
+quartile_assets1 = gather(AgeConditionalStats1.assets.QuantileCutoffs(2:4,:))';
+quartile_assets2 = gather(AgeConditionalStats2.assets.QuantileCutoffs(2:4,:))';
 
 gini_assets1 = gather(AgeConditionalStats1.assets.Gini(:));
 gini_assets2 = gather(AgeConditionalStats2.assets.Gini(:));
 
 max_abs_diff_mean_assets = max(abs(mean_assets1 - mean_assets2));
-max_abs_diff_std_assets  = max(abs(std_assets1  - std_assets2));
-max_abs_diff_std_assets3  = max(abs(std_assets1  - std_assets3));
+max_abs_diff_std_assets_models = max(abs(std_assets1 - std_assets2));
+max_abs_diff_std_assets_manual = max(abs(std_assets1 - std_assets_manual));
 max_abs_diff_gini_assets = max(abs(gini_assets1 - gini_assets2));
+max_abs_diff_quartiles_models = max(abs(quartile_assets1 - quartile_assets2),[],1);
+max_abs_diff_quartiles_manual = max(abs(quartile_assets1 - quartile_assets_manual),[],1);
 
 fprintf('\nAsset lifecycle-profile comparison:\n');
 fprintf('  max abs diff mean assets = %.3e\n', max_abs_diff_mean_assets);
-fprintf('  max abs diff std assets  = %.3e\n', max_abs_diff_std_assets);
+fprintf('  max abs diff std assets (Model 1 vs Model 2) = %.3e\n', ...
+    max_abs_diff_std_assets_models);
+fprintf('  max abs diff std assets (Model 1 vs manual)  = %.3e\n', ...
+    max_abs_diff_std_assets_manual);
 fprintf('  max abs diff gini assets = %.3e\n', max_abs_diff_gini_assets);
+
+quartile_labels = {'p25','p50','p75'};
+for iq = 1:numel(quartile_probs)
+    fprintf('  max abs diff %s assets (Model 1 vs Model 2) = %.3e\n', ...
+        quartile_labels{iq},max_abs_diff_quartiles_models(iq));
+    fprintf('  max abs diff %s assets (Model 1 vs manual)  = %.3e\n', ...
+        quartile_labels{iq},max_abs_diff_quartiles_manual(iq));
+end
 
 if max_abs_diff_mean_assets < tol
     fprintf('CHECK PASSED: mean assets by age agree up to %.1e.\n', tol);
@@ -241,18 +261,18 @@ else
         max_abs_diff_mean_assets);
 end
 
-if max_abs_diff_std_assets < tol
-    fprintf('CHECK PASSED: std assets by age agree up to %.1e.\n', tol);
+if max_abs_diff_std_assets_models < tol
+    fprintf('CHECK PASSED: toolkit std assets by age agree up to %.1e.\n', tol);
 else
-    warning('CHECK FAILED: std assets by age differ. Max abs diff = %.3e.', ...
-        max_abs_diff_std_assets);
+    warning(['CHECK FAILED: toolkit std assets by age differ. ', ...
+        'Max abs diff = %.3e.'],max_abs_diff_std_assets_models);
 end
 
-if max_abs_diff_std_assets3 < tol
-    fprintf('CHECK PASSED: std assets by age agree up to %.1e.\n', tol);
+if max_abs_diff_std_assets_manual < tol
+    fprintf('CHECK PASSED: toolkit and manual std assets agree up to %.1e.\n', tol);
 else
-    warning('CHECK FAILED: std assets by age differ. Max abs diff = %.3e.', ...
-        max_abs_diff_std_assets3);
+    warning(['CHECK FAILED: toolkit and manual std assets differ. ', ...
+        'Max abs diff = %.3e.'],max_abs_diff_std_assets_manual);
 end
 
 if max_abs_diff_gini_assets < tol
@@ -260,6 +280,26 @@ if max_abs_diff_gini_assets < tol
 else
     warning('CHECK FAILED: gini assets by age differ. Max abs diff = %.3e.', ...
         max_abs_diff_gini_assets);
+end
+
+for iq = 1:numel(quartile_probs)
+    if max_abs_diff_quartiles_models(iq) < tol
+        fprintf('CHECK PASSED: toolkit %s assets by age agree up to %.1e.\n', ...
+            quartile_labels{iq},tol);
+    else
+        warning(['CHECK FAILED: toolkit %s assets by age differ. ', ...
+            'Max abs diff = %.3e.'],quartile_labels{iq}, ...
+            max_abs_diff_quartiles_models(iq));
+    end
+
+    if max_abs_diff_quartiles_manual(iq) < tol
+        fprintf(['CHECK PASSED: toolkit and manual %s assets by age ', ...
+            'agree up to %.1e.\n'],quartile_labels{iq},tol);
+    else
+        warning(['CHECK FAILED: toolkit and manual %s assets by age differ. ', ...
+            'Max abs diff = %.3e.'],quartile_labels{iq}, ...
+            max_abs_diff_quartiles_manual(iq));
+    end
 end
 
 figure;
@@ -284,7 +324,7 @@ grid on;
 
 figure;
 plot(1:N_j, std_assets1, 'LineWidth', 1.5); hold on;
-plot(1:N_j, std_assets3, '--', 'LineWidth', 1.5);
+plot(1:N_j, std_assets_manual, '--', 'LineWidth', 1.5);
 hold off;
 legend('Model 1', 'Manual calculation', 'Location','best');
 xlabel('Age j');
@@ -350,9 +390,22 @@ function V_array = pack_ptype_values(VP, Names_i)
 
 end %end function
 
-function [std_assets_age] = compute_moments(Dist_array,a_grid,n_a,n_y,n_theta,N_j)
-% compute_moments: Calculate manually some model statistics to check the
-% toolkit function.
+function [std_assets_age,asset_quantiles_age] = compute_moments( ...
+    Dist_array,a_grid,n_a,n_y,n_theta,N_j,quantile_probs)
+% COMPUTE_MOMENTS Calculate age-conditional asset distribution statistics.
+%
+% INPUTS:
+% Dist_array:    [n_a,n_y,n_theta,N_j] joint distribution array
+% a_grid:        [n_a,1] sorted asset grid
+% n_a:           scalar number of asset grid points
+% n_y:           scalar number of productivity states
+% n_theta:       scalar number of permanent types
+% N_j:           scalar number of ages
+% quantile_probs:[1,n_quantiles] vector of target cumulative probabilities
+%
+% OUTPUTS:
+% std_assets_age:      [N_j,1] standard deviation of assets by age
+% asset_quantiles_age: [N_j,n_quantiles] asset quantile cutoffs by age
 
 if ~isequal(size(Dist_array),[n_a,n_y,n_theta,N_j])
     error('Input argument Dist_array in <compute_moments> has wrong size!')
@@ -367,7 +420,18 @@ for j_c = 1:N_j
     sq_dev = (a_grid-mean_assets_age(j_c)).^2;  % (a,1)
     num    = sum(sq_dev.*Dist_array(:,:,:,j_c),'all'); % sum over (a,y,theta)-->scalar
     den    = mass_age(j_c);
-    std_assets_age(j_c) = num/den;
+    std_assets_age(j_c) = sqrt(num/den);
+end
+
+% Compute inverse-CDF asset quantiles conditional on age
+asset_mass_age = squeeze(sum(Dist_array,[2,3])); % (a,age)
+cdf_assets_age = cumsum(asset_mass_age,1)./mass_age';
+asset_quantiles_age = zeros(N_j,numel(quantile_probs));
+for j_c = 1:N_j
+    for iq = 1:numel(quantile_probs)
+        cutoff_index = find(cdf_assets_age(:,j_c)>=quantile_probs(iq),1,'first');
+        asset_quantiles_age(j_c,iq) = a_grid(cutoff_index);
+    end
 end
 
 end %end function

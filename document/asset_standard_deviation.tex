@@ -1,0 +1,60 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+
+\title{Age-Conditional Asset Dispersion and Quantiles}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+Let $D_j(a_i,y_k,\theta_\ell)$ denote the joint mass assigned to asset grid
+point $a_i$, productivity state $y_k$, permanent type $\theta_\ell$, and age
+$j$.  The mass of agents of age $j$ is
+\begin{equation}
+    m_j = \sum_i\sum_k\sum_\ell D_j(a_i,y_k,\theta_\ell).
+\end{equation}
+The corresponding conditional probability is
+\begin{equation}
+    p_j(a_i,y_k,\theta_\ell)
+    = \frac{D_j(a_i,y_k,\theta_\ell)}{m_j}.
+\end{equation}
+
+The conditional mean of assets is
+\begin{equation}
+    \mu_{a,j}
+    = \mathbb{E}[A\mid j]
+    = \frac{1}{m_j}\sum_i\sum_k\sum_\ell
+      a_i D_j(a_i,y_k,\theta_\ell).
+\end{equation}
+The conditional variance and standard deviation are
+\begin{align}
+    \operatorname{Var}(A\mid j)
+    &= \frac{1}{m_j}\sum_i\sum_k\sum_\ell
+       (a_i-\mu_{a,j})^2D_j(a_i,y_k,\theta_\ell), \\
+    \operatorname{Std}(A\mid j)
+    &= \sqrt{\operatorname{Var}(A\mid j)}.
+\end{align}
+Thus the weighted sum of squared deviations is a variance.  A square root is
+required before reporting it as a standard deviation.
+
+For asset quantiles, first marginalize over productivity and permanent type:
+\begin{equation}
+    \omega_{i,j}=\sum_k\sum_\ell D_j(a_i,y_k,\theta_\ell).
+\end{equation}
+Because the asset grid is sorted in ascending order, the conditional asset CDF
+at grid point $a_i$ is
+\begin{equation}
+    F_{A\mid j}(a_i)=\frac{1}{m_j}\sum_{h=1}^{i}\omega_{h,j}.
+\end{equation}
+For $q\in\{0.25,0.50,0.75\}$, the discrete inverse-CDF convention used in the
+test is
+\begin{equation}
+    Q_j(q)=\min\left\{a_i:F_{A\mid j}(a_i)\geq q\right\}.
+\end{equation}
+These are respectively the p25, p50, and p75 asset cutoffs conditional on age.
+
+\end{document}
